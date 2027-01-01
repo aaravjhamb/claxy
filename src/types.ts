@@ -6,6 +6,8 @@ export type Block =
   | { type: "tool_call"; id: string; name: string; args: Record<string, unknown> }
   | { type: "tool_result"; callId: string; content: Block[]; isError: boolean };
 
+export type Hosted = "web" | "code";
+
 export type Effort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
 export interface Message {
@@ -34,6 +36,8 @@ export interface ChatRequest {
   stop: string[];
   effort?: Effort;
   output?: { type: "json" } | { type: "json_schema"; name: string; schema: object };
+  /** Provider-run tools the client asked for: web search and a code sandbox. */
+  hosted?: Hosted[];
   stream: boolean;
 }
 

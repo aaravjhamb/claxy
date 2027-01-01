@@ -1,5 +1,5 @@
 import { ProxyError } from "../errors";
-import type { Block, ChatReply, Effort, Message, StreamEvent } from "../types";
+import type { Block, ChatReply, Effort, Hosted, Message, StreamEvent } from "../types";
 import { emptyUsage } from "../types";
 
 export const now = () => Math.floor(Date.now() / 1000);
@@ -46,6 +46,23 @@ export function fileBlock(data: unknown, name?: unknown, mediaType?: unknown): B
     return { type: "text", text: label ? `<file name="${label.replace(/"/g, "'")}">\n${text}\n</file>` : text };
   }
   return bad(`Unsupported file type${type ? ` '${type}'` : ""}. PDF and plain text files are supported.`);
+}
+
+/** Which provider-run tool a tool entry asks for, in any of the API formats. */
+export function hostedKind(t: any): Hosted | null {
+  const type = String(t?.type ?? "");
+  if (/^web_search/.test(type)) return "web";
+  if (/^(code_execution|code_interpreter)/.test(type)) return "code";
+  return null;
+}
+export function hostedOf(tools: unknown[], ...more: (Hosted | false | null | undefined)[]): Hosted[] | undefined {
+  const all = new Set<Hosted>();
+  for (const t of tools) {
+    const k = hostedKind(t);
+    if (k) all.add(k);
+  }
+  for (const k of more) if (k) all.add(k);
+  return all.size ? [...all].sort() : undefined;
 }
 
 const EFFORTS = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "max"]);

@@ -1,6 +1,6 @@
 import type { Block, ChatReply, ChatRequest, Message, Parsed, StopReason, StreamEvent, StreamWriter, Usage } from "../types";
 import { textOf } from "../types";
-import { asEffort, bad, callsOf, fileBlock, imageFromUrl, isObj, now, parseJsonArgs, pushToolResult, rid, splitSystem, sse } from "./common";
+import { asEffort, bad, callsOf, fileBlock, hostedKind, hostedOf, imageFromUrl, isObj, now, parseJsonArgs, pushToolResult, rid, splitSystem, sse } from "./common";
 
 export interface Echo {
   instructions: string | null;
@@ -50,7 +50,7 @@ export function read(body: any): Parsed & { echo: Echo } {
   const { system, messages } = splitSystem(all, typeof body.instructions === "string" ? body.instructions : "");
 
   const rawTools = Array.isArray(body.tools) ? body.tools : [];
-  if (rawTools.some((t: any) => t?.type !== "function")) dropped.push("tools (non-function)");
+  if (rawTools.some((t: any) => t?.type !== "function" && !hostedKind(t))) dropped.push("tools (non-function)");
   const tools = rawTools.flatMap((t: any) =>
     t?.type === "function"
       ? [{ name: String(t.name), description: String(t.description ?? ""), schema: t.parameters ?? { type: "object", properties: {} }, strict: t.strict === true }]
@@ -78,6 +78,7 @@ export function read(body: any): Parsed & { echo: Echo } {
     stop: [],
     effort: asEffort(body.reasoning?.effort),
     output,
+    hosted: hostedOf(rawTools),
     stream: body.stream === true,
   };
   return {

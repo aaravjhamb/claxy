@@ -1,7 +1,7 @@
 import { ProxyError } from "../errors";
 import type { Block, ChatReply, ChatRequest, Message, Parsed, StopReason, StreamEvent, StreamWriter, Usage } from "../types";
 import { textOf } from "../types";
-import { asEffort, bad, callsOf, fileBlock, imageFromUrl, isObj, now, parseJsonArgs, pushToolResult, reasoningOf, rid, splitSystem, sse } from "./common";
+import { asEffort, bad, callsOf, fileBlock, hostedOf, imageFromUrl, isObj, now, parseJsonArgs, pushToolResult, reasoningOf, rid, splitSystem, sse } from "./common";
 
 export interface ChatOpts {
   openrouter: boolean;
@@ -26,7 +26,7 @@ const NATIVE: Record<StopReason, string> = {
   filtered: "refusal",
 };
 
-const OPENROUTER_ONLY = ["provider", "plugins", "route", "session_id", "trace", "top_a", "min_p", "repetition_penalty"];
+const OPENROUTER_ONLY = ["provider", "route", "session_id", "trace", "top_a", "min_p", "repetition_penalty"];
 
 function content(v: unknown): Block[] {
   if (typeof v === "string") return v ? [{ type: "text", text: v }] : [];
@@ -103,6 +103,7 @@ export function read(body: any, openrouter: boolean): Parsed & { opts: ChatOpts 
       throw new ProxyError(400, "This proxy cannot guarantee provider.zdr or provider.data_collection limits.");
     }
     for (const k of OPENROUTER_ONLY) if (body[k] !== undefined) dropped.push(k);
+    if (Array.isArray(body.plugins) && body.plugins.some((p: any) => p?.id !== "web")) dropped.push("plugins");
     if (typeof body.top_k === "number") topK = body.top_k;
   }
   if (typeof body.model === "string" && !models.includes(body.model)) models.unshift(body.model);
@@ -121,6 +122,11 @@ export function read(body: any, openrouter: boolean): Parsed & { opts: ChatOpts 
     stop: typeof body.stop === "string" ? [body.stop] : Array.isArray(body.stop) ? body.stop.map(String) : [],
     effort,
     output,
+    hosted: hostedOf(
+      Array.isArray(body.tools) ? body.tools : [],
+      body.web_search_options !== undefined && "web",
+      openrouter && Array.isArray(body.plugins) && body.plugins.some((p: any) => p?.id === "web") && "web",
+    ),
     stream: body.stream === true,
   };
   return {

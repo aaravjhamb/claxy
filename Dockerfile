@@ -1,9 +1,11 @@
 FROM oven/bun:1
 
-# Claude Code CLI, which the proxy runs for every request
+# Claude Code CLI, which the proxy runs for every request, plus python for the code sandbox.
+# The code sandbox runs as the unprivileged "sandbox" user, never as root.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl ca-certificates \
+ && apt-get install -y --no-install-recommends curl ca-certificates python3 util-linux \
  && rm -rf /var/lib/apt/lists/* \
+ && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin sandbox \
  && curl -fsSL https://claude.ai/install.sh | bash
 ENV PATH="/root/.local/bin:${PATH}"
 

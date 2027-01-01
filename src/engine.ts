@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { config } from "./config";
 import { closestEffort, models, type Model } from "./registry";
+import { CODE_TOOL, removeSandboxDir, runCode, sandboxDir } from "./sandbox";
 import {
   emptyUsage,
   textOf,
@@ -19,6 +20,7 @@ import {
 const MCP_SERVER = "t";
 const TOOL_PREFIX = `mcp__${MCP_SERVER}__`;
 const WARM_MAX_AGE_MS = 30 * 60 * 1000;
+const WEB_TOOL = "WebSearch";
 
 const cwd = join(tmpdir(), "workspace");
 mkdirSync(cwd, { recursive: true });
@@ -99,14 +101,18 @@ class Proc {
   pending = new Map<string, { requestId: string; rpcId: unknown }>();
 
   staged = new Map<string, unknown>();
+
+  /** Tools the proxy runs itself (the code sandbox); the client never sees these calls. */
+  internal = new Set<string>();
+  private sandbox?: string;
   private child: ReturnType<typeof Bun.spawn>;
   private waiting = new Map<string, (r: any) => void>();
   private seq = 0;
 
-  constructor(public model: Model, public cred: Cred = SHARED) {
+  constructor(public model: Model, public cred: Cred = SHARED, public web = false) {
     const args = [
       "-p",
-      "--tools", "",
+      "--tools", web ? WEB_TOOL : "",
       "--strict-mcp-config",
       "--setting-sources", "",
       "--disable-slash-commands",
@@ -115,7 +121,7 @@ class Proc {
       "--input-format", "stream-json",
       "--include-partial-messages",
       "--verbose",
-      "--allowedTools", `mcp__${MCP_SERVER}`,
+      "--allowedTools", web ? `mcp__${MCP_SERVER},${WEB_TOOL}` : `mcp__${MCP_SERVER}`,
       "--model", model.upstream_model,
     ];
     if (config.bare) args.push("--bare");
@@ -152,6 +158,7 @@ class Proc {
     this.queue.close();
     for (const resolve of this.waiting.values()) resolve(null);
     this.waiting.clear();
+    removeSandboxDir(this.sandbox);
   }
 
   private dispatch(msg: any) {
@@ -184,6 +191,11 @@ class Proc {
         });
       case "tools/call": {
         const id = m.params?._meta?.["claudecode/toolUseId"] as string;
+        if (this.internal.has(m.params?.name)) {
+          this.sandbox ??= sandboxDir();
+          runCode(this.sandbox, m.params?.arguments).then(ok);
+          return;
+        }
         if (this.staged.has(id)) {
           ok(this.staged.get(id));
           this.staged.delete(id);
@@ -239,14 +251,15 @@ class Proc {
       this.child.kill("SIGKILL");
     } catch {}
     this.queue.close();
+    removeSandboxDir(this.sandbox);
   }
 }
 
 const pool = new Map<string, Proc[]>();
 const allProcs = new Set<Proc>();
 
-function spawn(model: Model, cred: Cred = SHARED): Proc {
-  const p = new Proc(model, cred);
+function spawn(model: Model, cred: Cred = SHARED, web = false): Proc {
+  const p = new Proc(model, cred, web);
   allProcs.add(p);
   return p;
 }
@@ -263,7 +276,9 @@ function refill(model: Model) {
   while (ready.length < config.poolSize) ready.push(spawn(model));
 }
 
-function take(model: Model, cred: Cred): Proc {
+function take(model: Model, cred: Cred, web: boolean): Proc {
+  // Web search needs a process started with the search tool, so it cannot come from the warm pool.
+  if (web) return spawn(model, cred, true);
   if (cred.token) return takeOwn(model, cred);
   const ready = pool.get(model.id) ?? [];
   let p: Proc | undefined;
@@ -473,6 +488,8 @@ export function unsupported(req: ChatRequest): string[] {
   if (req.tools.length && req.toolChoice !== "auto" && req.toolChoice !== "none") out.push("tool_choice");
   if (req.tools.length && !req.parallelTools) out.push("parallel_tool_calls");
   if (req.tools.some((t) => t.strict)) out.push("strict");
+  if (req.hosted?.includes("web") && !config.webSearch) out.push("web search (turned off on this server)");
+  if (req.hosted?.includes("code") && !config.codeSandbox) out.push("code sandbox (turned off on this server)");
   return out;
 }
 
@@ -542,9 +559,11 @@ export function run(req: ChatRequest, model: Model, scope: string, cred: Cred = 
 
   async function* events(): AsyncGenerator<StreamEvent> {
     const system = systemText(req);
-    const tools = req.toolChoice === "none" ? [] : req.tools;
+    const web = config.webSearch && !!req.hosted?.includes("web");
+    const code = config.codeSandbox && !!req.hosted?.includes("code") && !req.tools.some((t) => t.name === CODE_TOOL.name);
+    const tools = [...(req.toolChoice === "none" ? [] : req.tools), ...(code ? [CODE_TOOL] : [])];
     const effort = closestEffort(model, req.effort);
-    const base = [scope, cred.id, model.id, system, tools.map((t) => [t.name, t.description, canon(t.schema)])];
+    const base = [scope, cred.id, model.id, system, tools.map((t) => [t.name, t.description, canon(t.schema)]), web];
 
     const lastAssistant = req.messages.findLastIndex((m) => m.role === "assistant");
     const tail = req.messages.slice(lastAssistant + 1);
@@ -562,8 +581,9 @@ export function run(req: ChatRequest, model: Model, scope: string, cred: Cred = 
     }
 
     if (!resumed) {
-      proc = take(model, cred);
+      proc = take(model, cred, web);
       proc.tools = tools;
+      proc.internal = new Set(code ? [CODE_TOOL.name] : []);
       const init = proc.control({ subtype: "initialize", systemPrompt: system });
       if (tools.length) proc.control({ subtype: "mcp_set_servers", servers: { [MCP_SERVER]: { type: "sdk", name: MCP_SERVER } } });
       if (effort) proc.control({ subtype: "apply_flag_settings", settings: { effortLevel: effort } });
@@ -580,12 +600,16 @@ export function run(req: ChatRequest, model: Model, scope: string, cred: Cred = 
     const text = new Redactor();
     const thinking = new Redactor();
     const args = new Redactor();
-    const kinds = new Map<number, "text" | "thinking" | "tool">();
+    const kinds = new Map<number, "text" | "thinking" | "tool" | "hidden">();
     const toolIndex = new Map<number, number>();
     const calls: { id: string; name: string; json: string }[] = [];
     let said = "";
     let started = false;
     let usage: Usage = emptyUsage();
+    // Steps the proxy ran itself (web search, code sandbox) before the message the client sees.
+    const earlier: Usage = emptyUsage();
+    let hidden = 0;
+    let gap = false;
     let stopRaw: string | null = null;
     let apiError: { code?: string; text: string } | undefined;
 
@@ -620,7 +644,12 @@ export function run(req: ChatRequest, model: Model, scope: string, cred: Cred = 
       const ev = msg.event;
       switch (ev.type) {
         case "message_start":
+          for (const k of Object.keys(earlier) as (keyof Usage)[]) earlier[k] += usage[k];
           usage = emptyUsage();
+          kinds.clear();
+          toolIndex.clear();
+          hidden = 0;
+          stopRaw = null;
           takeUsage(ev.message?.usage);
           if (!started) {
             started = true;
@@ -629,7 +658,11 @@ export function run(req: ChatRequest, model: Model, scope: string, cred: Cred = 
           break;
         case "content_block_start": {
           const b = ev.content_block ?? {};
-          if (b.type === "tool_use") {
+          const own = String(b.name).startsWith(TOOL_PREFIX);
+          if ((b.type === "tool_use" || b.type === "server_tool_use") && (!own || p.internal.has(String(b.name).slice(TOOL_PREFIX.length)))) {
+            kinds.set(ev.index, "hidden");
+            hidden++;
+          } else if (b.type === "tool_use") {
             const rest = text.flush();
             if (rest) yield { type: "text", text: rest };
             const index = calls.length;
@@ -643,8 +676,13 @@ export function run(req: ChatRequest, model: Model, scope: string, cred: Cred = 
         }
         case "content_block_delta": {
           const d = ev.delta ?? {};
+          if (kinds.get(ev.index) === "hidden") break;
           if (d.type === "text_delta") {
-            const out = text.push(d.text ?? "");
+            let out = text.push(d.text ?? "");
+            if (gap && out) {
+              if (said && !said.endsWith("\n")) out = "\n\n" + out;
+              gap = false;
+            }
             said += out;
             if (out) yield { type: "text", text: out };
           } else if (d.type === "thinking_delta") {
@@ -681,6 +719,12 @@ export function run(req: ChatRequest, model: Model, scope: string, cred: Cred = 
           const rest = text.flush();
           said += rest;
           if (rest) yield { type: "text", text: rest };
+          if (stopRaw === "tool_use" && hidden && !calls.length) {
+            // Claude Code is running the search or the sandbox itself; the reply carries on in the next message.
+            gap = true;
+            break;
+          }
+          for (const k of Object.keys(earlier) as (keyof Usage)[]) usage[k] += earlier[k];
           let stop = STOP[stopRaw ?? ""];
           if (!stop) {
             console.error(`[engine] unknown stop reason: ${stopRaw}`);

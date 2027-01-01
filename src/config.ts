@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const env = process.env;
@@ -9,6 +9,9 @@ const list = (v: string | undefined) =>
 const root = resolve(import.meta.dir, "..");
 const dataDir = resolve(env.DATA_DIR ?? join(root, "data"));
 mkdirSync(dataDir, { recursive: true });
+try {
+  chmodSync(dataDir, 0o700);
+} catch {}
 
 const port = num(env.PORT, 8787);
 
@@ -30,6 +33,10 @@ export const config = {
   idleTimeoutMs: 5 * 60 * 1000,
 
   bare: env.CLAUDE_BARE === "1",
+
+  webSearch: env.WEB_SEARCH !== "0",
+  codeSandbox: env.CODE_SANDBOX === "1",
+  sandboxUid: num(env.SANDBOX_UID, 10001),
 
   oidc: {
     issuer: (env.OIDC_ISSUER ?? "").replace(/\/$/, ""),

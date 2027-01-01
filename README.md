@@ -41,6 +41,11 @@ bun run keys revoke <key_id>
 - Admins can choose to give users the server wide token access - basically letting other people use your claude token to contribute to your usage. Use this only if you trust the people you're giving access to!
 - if you just want to use this as a self hosted proxy, other people can log in and add their own tokens which then uses their own subscribtion to contribute for THEIR own api usage!
 
+## Web search and code sandbox
+
+- **Web search** works out of the box: when a client turns on its provider web search tool, claude searches the web before answering.
+- **Code sandbox** is off until you set `CODE_SANDBOX=1`. It lets anyone with a key run python and bash on your server. In the docker image the code runs as a separate user with none of your secrets, but it can still use the network and your CPU, so only turn it on if you trust everyone with a key.
+
 ## Base URLs
 
 | Client | URL |

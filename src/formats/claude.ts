@@ -1,6 +1,6 @@
 import { claudeErrorType } from "../errors";
 import type { Block, ChatReply, ChatRequest, Message, Parsed, StopReason, StreamEvent, StreamWriter, Usage } from "../types";
-import { asEffort, bad, fileBlock, isObj, rid, sse } from "./common";
+import { asEffort, bad, fileBlock, hostedKind, hostedOf, isObj, rid, sse } from "./common";
 
 const STOP: Record<StopReason, string> = {
   end: "end_turn",
@@ -62,7 +62,7 @@ export function read(body: any): Parsed {
   });
 
   const rawTools = Array.isArray(body.tools) ? body.tools : [];
-  if (rawTools.some((t: any) => t?.type && t.type !== "custom")) dropped.push("tools (server-side)");
+  if (rawTools.some((t: any) => t?.type && t.type !== "custom" && !hostedKind(t))) dropped.push("tools (server-side)");
   const tools = rawTools.flatMap((t: any) =>
     isObj(t) && (!t.type || t.type === "custom")
       ? [{ name: String(t.name), description: String(t.description ?? ""), schema: t.input_schema ?? { type: "object", properties: {} }, strict: t.strict === true }]
@@ -96,6 +96,7 @@ export function read(body: any): Parsed {
       stop: Array.isArray(body.stop_sequences) ? body.stop_sequences.map(String) : [],
       effort: asEffort(body.output_config?.effort),
       output,
+      hosted: hostedOf(rawTools),
       stream: body.stream === true,
     },
   };
