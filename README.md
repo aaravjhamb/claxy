@@ -59,3 +59,7 @@ Models: `fable`, `opus`, `sonnet`, `haiku`.
 
 
 Enjoy!!!
+
+## disclaimer
+
+use this project at your own risk! using a claude subscription this way may go against anthropic's terms of service, and I'm not responsible for account bans, revoked tokens or anything else that happens from using it :)
