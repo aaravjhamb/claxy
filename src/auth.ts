@@ -343,7 +343,7 @@ function accessCard(user: User, csrf: string): string {
       ${form("Replace token")}
       <form method="post" action="/dashboard/token/remove" style="margin-top:12px">${hidden}<button class="quiet">Remove my token</button></form>`;
   if (user.shared || isAdmin(user))
-    return `<p><span class="tag ok">Shared access</span> &nbsp;Requests run on this server's Claude account.</p><p class="muted">To use your own account instead, add your token:</p>${form("Save token")}`;
+    return `<p><span class="tag ok">Shared access</span> &nbsp;you are currently using the servers token! ya don't gotta worry about usage limits</p><p class="muted">To use your own account instead, add your token:</p>${form("Save token")}`;
   return `<p><span class="tag">No access yet</span> &nbsp;Keys you make will not work until you add your own Claude token, or an admin gives you shared access.</p>${form("Save token")}`;
 }
 
