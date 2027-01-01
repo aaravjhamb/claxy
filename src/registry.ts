@@ -87,7 +87,7 @@ export const openrouterList = () => ({
       context_length: m.context_length,
       architecture: {
         modality: vision ? "text+image->text" : "text->text",
-        input_modalities: vision ? ["text", "image"] : ["text"],
+        input_modalities: vision ? ["text", "image", "file"] : ["text"],
         output_modalities: ["text"],
       },
       pricing: { prompt: "0", completion: "0" },

@@ -1,6 +1,6 @@
 import type { Block, ChatReply, ChatRequest, Message, Parsed, StopReason, StreamEvent, StreamWriter, Usage } from "../types";
 import { textOf } from "../types";
-import { asEffort, bad, callsOf, imageFromUrl, isObj, now, parseJsonArgs, pushToolResult, rid, splitSystem, sse } from "./common";
+import { asEffort, bad, callsOf, fileBlock, imageFromUrl, isObj, now, parseJsonArgs, pushToolResult, rid, splitSystem, sse } from "./common";
 
 export interface Echo {
   instructions: string | null;
@@ -17,6 +17,7 @@ function content(v: unknown): Block[] {
     if (!isObj(p)) continue;
     if (p.type === "input_text" || p.type === "output_text" || p.type === "text") out.push({ type: "text", text: String(p.text ?? "") });
     else if (p.type === "input_image" && p.image_url) out.push(imageFromUrl(String(p.image_url)));
+    else if (p.type === "input_file") out.push(fileBlock(p.file_data ?? p.file_url, p.filename));
   }
   return out;
 }

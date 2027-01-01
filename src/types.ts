@@ -1,6 +1,7 @@
 export type Block =
   | { type: "text"; text: string }
   | { type: "image"; url?: string; base64?: string; mediaType?: string }
+  | { type: "document"; url?: string; base64?: string; name?: string }
   | { type: "reasoning"; text: string; raw: unknown }
   | { type: "tool_call"; id: string; name: string; args: Record<string, unknown> }
   | { type: "tool_result"; callId: string; content: Block[]; isError: boolean };

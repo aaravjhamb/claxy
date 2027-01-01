@@ -1,7 +1,7 @@
 import { ProxyError } from "../errors";
 import type { Block, ChatReply, ChatRequest, Message, Parsed, StopReason, StreamEvent, StreamWriter, Usage } from "../types";
 import { textOf } from "../types";
-import { asEffort, bad, callsOf, imageFromUrl, isObj, now, parseJsonArgs, pushToolResult, reasoningOf, rid, splitSystem, sse } from "./common";
+import { asEffort, bad, callsOf, fileBlock, imageFromUrl, isObj, now, parseJsonArgs, pushToolResult, reasoningOf, rid, splitSystem, sse } from "./common";
 
 export interface ChatOpts {
   openrouter: boolean;
@@ -36,6 +36,8 @@ function content(v: unknown): Block[] {
     if (!isObj(p)) continue;
     if (p.type === "text" || p.type === "input_text" || p.type === "output_text") out.push({ type: "text", text: String(p.text ?? "") });
     else if (p.type === "image_url") out.push(imageFromUrl(typeof p.image_url === "string" ? p.image_url : String(p.image_url?.url ?? "")));
+    else if (p.type === "file" && isObj(p.file)) out.push(fileBlock(p.file.file_data ?? p.file.file_url, p.file.filename));
+    else if (p.type === "input_file") out.push(fileBlock(p.file_data ?? p.file_url, p.filename));
   }
   return out;
 }

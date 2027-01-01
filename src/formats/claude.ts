@@ -1,6 +1,6 @@
 import { claudeErrorType } from "../errors";
 import type { Block, ChatReply, ChatRequest, Message, Parsed, StopReason, StreamEvent, StreamWriter, Usage } from "../types";
-import { asEffort, bad, isObj, rid, sse } from "./common";
+import { asEffort, bad, fileBlock, isObj, rid, sse } from "./common";
 
 const STOP: Record<StopReason, string> = {
   end: "end_turn",
@@ -24,6 +24,14 @@ function content(v: unknown): Block[] {
         const s = b.source ?? {};
         if (s.type === "base64") out.push({ type: "image", base64: String(s.data ?? ""), mediaType: String(s.media_type ?? "image/png") });
         else if (s.type === "url") out.push({ type: "image", url: String(s.url ?? "") });
+        break;
+      }
+      case "document": {
+        const s = b.source ?? {};
+        const name = typeof b.title === "string" && b.title ? b.title : undefined;
+        if (s.type === "base64") out.push(fileBlock(String(s.data ?? ""), name, s.media_type ?? "application/pdf"));
+        else if (s.type === "url") out.push({ type: "document", url: String(s.url ?? ""), name });
+        else if (s.type === "text") out.push({ type: "text", text: String(s.data ?? "") });
         break;
       }
       case "tool_use":

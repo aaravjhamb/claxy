@@ -362,7 +362,7 @@ function fingerprint(base: unknown[], messages: Message[]): string {
       t: textOf(m.content).trim(),
       c: m.content.flatMap((b) => (b.type === "tool_call" ? [[b.name, canon(b.args)]] : [])),
       o: m.content.flatMap((b) => (b.type === "tool_result" ? [textOf(b.content).trim()] : [])),
-      i: m.content.filter((b) => b.type === "image").length,
+      i: m.content.filter((b) => b.type === "image" || b.type === "document").length,
     }))
     .filter((m) => m.t || m.c.length || m.o.length || m.i);
   return createHash("sha256").update(JSON.stringify([base, norm])).digest("hex");
@@ -389,12 +389,19 @@ const imageBlock = (b: Extract<Block, { type: "image" }>) =>
     ? { type: "image", source: { type: "base64", media_type: b.mediaType ?? "image/png", data: b.base64 } }
     : { type: "image", source: { type: "url", url: b.url } };
 
+const documentBlock = (b: Extract<Block, { type: "document" }>) => ({
+  type: "document",
+  source: b.base64 ? { type: "base64", media_type: "application/pdf", data: b.base64 } : { type: "url", url: b.url },
+  ...(b.name ? { title: b.name } : {}),
+});
+
 function userContent(messages: Message[]): unknown[] {
   const out: unknown[] = [];
   for (const m of messages) {
     for (const b of m.content) {
       if (b.type === "text" && b.text) out.push({ type: "text", text: b.text });
       else if (b.type === "image") out.push(imageBlock(b));
+      else if (b.type === "document") out.push(documentBlock(b));
     }
   }
   return out.length ? out : [{ type: "text", text: "" }];
@@ -419,6 +426,7 @@ function replay(history: Message[], last: Message[]): unknown[] {
     for (const b of blocks) {
       if (b.type === "text") say(b.text);
       else if (b.type === "image") out.push(imageBlock(b));
+      else if (b.type === "document") out.push(documentBlock(b));
       else if (b.type === "tool_call") say(`\n<tool_call id="${esc(b.id)}" name="${esc(b.name)}">${JSON.stringify(b.args)}</tool_call>\n`);
       else if (b.type === "tool_result") {
         say(`\n<tool_result id="${esc(b.callId)}"${b.isError ? ' error="true"' : ""}>`);

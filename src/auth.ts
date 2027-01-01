@@ -312,13 +312,13 @@ button.quiet{background:none;color:var(--muted);border-color:var(--line);padding
 
 function page(title: string, body: string, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${h(title)}</title><style>${CSS}</style><main>${body}</main></html>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${h(title)}</title><style>${CSS}</style><!--email_off--><main>${body}</main><!--/email_off--></html>`,
     {
       status,
       headers: {
         "content-type": "text/html; charset=utf-8",
         "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-        "cache-control": "no-store",
+        "cache-control": "no-store, no-transform",
         "referrer-policy": "no-referrer",
         ...extra,
       },

@@ -26,7 +26,26 @@ export function parseJsonArgs(v: unknown): Record<string, unknown> {
 
 export function imageFromUrl(url: string): Block {
   const m = /^data:([^;,]+);base64,(.*)$/s.exec(url);
+  if (m && m[1]!.toLowerCase() === "application/pdf") return { type: "document", base64: m[2] };
   return m ? { type: "image", base64: m[2], mediaType: m[1] } : { type: "image", url };
+}
+
+const TEXT_FILE = /^(text\/|application\/(json|xml|x-yaml|yaml|javascript|x-ndjson)\b)/i;
+
+/** A file attachment: PDFs go to the model as documents, text files are inlined, anything else is refused. */
+export function fileBlock(data: unknown, name?: unknown, mediaType?: unknown): Block {
+  const label = typeof name === "string" && name ? name : undefined;
+  if (typeof data !== "string" || !data) bad("File attachments must include the file content (file_data) or a URL; uploaded file IDs are not supported.");
+  if (/^https?:\/\//i.test(data)) return { type: "document", url: data, name: label };
+  const m = /^data:([^;,]*)(?:;[^,]*)?,(.*)$/s.exec(data);
+  const type = (m ? m[1]! : typeof mediaType === "string" ? mediaType : "").toLowerCase();
+  const base64 = (m ? m[2]! : data).replace(/\s+/g, "");
+  if (type === "application/pdf" || (!TEXT_FILE.test(type) && base64.startsWith("JVBERi"))) return { type: "document", base64, name: label };
+  if (TEXT_FILE.test(type)) {
+    const text = Buffer.from(base64, "base64").toString("utf8");
+    return { type: "text", text: label ? `<file name="${label.replace(/"/g, "'")}">\n${text}\n</file>` : text };
+  }
+  return bad(`Unsupported file type${type ? ` '${type}'` : ""}. PDF and plain text files are supported.`);
 }
 
 const EFFORTS = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
