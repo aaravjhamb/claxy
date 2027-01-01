@@ -1,0 +1,54 @@
+[
+  {
+    "id": "anthropic/claude-fable-5-2",
+    "aliases": ["claude-fable-5-2", "fable"],
+    "upstream": "claude-code",
+    "upstream_model": "claude-fable-5-2",
+    "display_name": "Claude Fable 5.2",
+    "created": 1798502400,
+    "context_length": 1000000,
+    "max_output_tokens": 128000,
+    "capabilities": ["completion", "tools", "vision", "thinking"],
+    "sampling": false,
+    "efforts": ["low", "medium", "high", "xhigh", "max"]
+  },
+  {
+    "id": "anthropic/claude-opus-5-6",
+    "aliases": ["claude-opus-5-6", "opus"],
+    "upstream": "claude-code",
+    "upstream_model": "claude-opus-5-6",
+    "display_name": "Claude Opus 5.6",
+    "created": 1798502400,
+    "context_length": 1000000,
+    "max_output_tokens": 128000,
+    "capabilities": ["completion", "tools", "vision", "thinking"],
+    "sampling": false,
+    "efforts": ["low", "medium", "high", "xhigh", "max"]
+  },
+  {
+    "id": "anthropic/claude-sonnet-5-6",
+    "aliases": ["claude-sonnet-5-6", "sonnet"],
+    "upstream": "claude-code",
+    "upstream_model": "claude-sonnet-5-6",
+    "display_name": "Claude Sonnet 5.6",
+    "created": 1798502400,
+    "context_length": 1000000,
+    "max_output_tokens": 128000,
+    "capabilities": ["completion", "tools", "vision", "thinking"],
+    "sampling": false,
+    "efforts": ["low", "medium", "high", "xhigh", "max"]
+  },
+  {
+    "id": "anthropic/claude-haiku-5-5",
+    "aliases": ["claude-haiku-5-5", "haiku"],
+    "upstream": "claude-code",
+    "upstream_model": "claude-haiku-5-5",
+    "display_name": "Claude Haiku 5.5",
+    "created": 1798502400,
+    "context_length": 1000000,
+    "max_output_tokens": 128000,
+    "capabilities": ["completion", "tools", "vision", "thinking"],
+    "sampling": false,
+    "efforts": ["low", "medium", "high", "xhigh", "max"]
+  }
+]

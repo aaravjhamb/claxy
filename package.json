@@ -1,0 +1,13 @@
+{
+  "name": "claude-code-proxy",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun src/index.ts",
+    "dev": "bun --watch src/index.ts",
+    "keys": "bun src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0"
+  }
+}
